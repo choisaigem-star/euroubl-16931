@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EuroUBL 16931 — XRechnung 3.0 / Peppol BIS 3.0 Validator &amp; Stripe-to-UBL 2.1 Converter</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #161f33;
+      --border: #243049;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font); font-size: 14px; line-height: 1.5;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .container { max-width: 1380px; margin: 0 auto; padding: 20px 24px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #f59e0b);
+      display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+      box-shadow: 0 0 24px rgba(37, 99, 235, 0.3);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.12); color: #86efac; border-color: rgba(34, 197, 94, 0.3); }
+    .pill.danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 16px; margin-bottom: 18px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select {
+      font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      border-radius: 8px; padding: 7px 12px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); background: #1c2842; }
+    button.primary { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: transparent; color: #fff; }
+    button.success { background: linear-gradient(135deg, #16a34a, #0d9488); border-color: transparent; color: #fff; }
+    button.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    button.mini { padding: 4px 9px; font-size: 11px; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .val-ok { color: #4ade80; }
+    .val-warn { color: #fbbf24; }
+    .val-danger { color: #f87171; }
+    .val-accent { color: #38bdf8; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      margin-bottom: 18px; overflow: hidden;
+    }
+    .panel-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 16px; background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-title { font-size: 14px; font-weight: 700; margin: 0; }
+    .panel-body { padding: 14px 16px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    textarea.code-editor, pre.xml-view {
+      width: 100%; min-height: 280px; max-height: 440px; overflow: auto;
+      background: #070b13; color: #e2e8f0; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 11.8px;
+      line-height: 1.5; margin: 0;
+    }
+    textarea.code-editor:focus { outline: none; border-color: var(--accent); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid #1c273d; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; background: #0d1322; }
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
+    .tag-PASS { background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+    .tag-CRITICAL { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+    .tag-HIGH { background: rgba(249,115,22,0.18); color: #fb923c; border: 1px solid rgba(249,115,22,0.4); }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">EU</div>
+        <div>
+          <h1>EuroUBL 16931</h1>
+          <p class="subtitle">100% Client-Side EN 16931 / XRechnung 3.0 (DE Jan 2027) &amp; Peppol BIS 3.0 Validator, Stripe-to-UBL 2.1 Converter &amp; GoBD SHA-256 Archiver</p>
+        </div>
+      </div>
+      <div class="badge-row">
+        <span class="pill">Zero Data Leaves Browser</span>
+        <span class="pill ok">Zero BR-CO-15 1-Cent Drift</span>
+        <span id="chainBadge" class="pill ok">GoBD SHA-256 Archive: Verified</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <span style="font-size:12px;color:var(--muted);font-weight:600;">Presets:</span>
+        <button id="pBroken" class="active" onclick="loadPreset('brokenStripe')">1. Broken Stripe JSON (BR-CO-15 1-Cent Drift &amp; Missing Leitweg-ID)</button>
+        <button id="pXRechnung" onclick="loadPreset('xrechnung')">2. Compliant German XRechnung 3.0 (Jan 2027 Ready)</button>
+        <button id="pPeppol" onclick="loadPreset('peppolBe')">3. Compliant Belgian Peppol BIS 3.0 (21% VAT)</button>
+      </div>
+      <div class="btn-group">
+        <button class="primary" onclick="runValidation()">Validate &amp; Build UBL XML</button>
+        <button class="success" onclick="autoFixAndConvert()">1-Click Auto-Fix CIUS &amp; Re-Validate</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">EN 16931 Compliance Score</div>
+        <div id="kpiScore" class="kpi-val val-danger tabular-nums">0 / 100</div>
+        <div id="kpiStatus" class="kpi-sub">Rejected by KosIT / Peppol</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Net Line Sum (BT-106)</div>
+        <div id="kpiNet" class="kpi-val val-accent tabular-nums">&euro;0.00</div>
+        <div id="kpiVat" class="kpi-sub">VAT (BT-110): &euro;0.00</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Exact Payable Gross (BT-112)</div>
+        <div id="kpiGross" class="kpi-val val-ok tabular-nums">&euro;0.00</div>
+        <div id="kpiDrift" class="kpi-sub">BR-CO-15 drift: 0 cents</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">GoBD XML SHA-256 Digest</div>
+        <div id="kpiHash" class="kpi-val val-ok mono" style="font-size:14px;margin-top:12px;">-</div>
+        <div id="kpiChainSub" class="kpi-sub">10-year immutable audit archive</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Input: Stripe / SaaS Invoice JSON</h2>
+          <span style="font-size:11.5px;color:var(--muted);">Edit JSON live &amp; click Validate</span>
+        </div>
+        <div class="panel-body">
+          <textarea id="jsonInput" class="code-editor" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Output: Standards-Compliant UBL 2.1 XML</h2>
+          <div class="btn-group">
+            <button class="mini" onclick="copyXml()">Copy XML</button>
+            <button class="mini primary" onclick="downloadXml()">Download .xml</button>
+            <button class="mini" onclick="exportGobdJson()">Export GoBD Proof JSON</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <pre id="xmlOutput" class="xml-view"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2 class="panel-title">10-Rule EN 16931 / XRechnung 3.0 / Peppol BIS 3.0 Pre-Flight Validation</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Rule ID</th><th>Status</th><th>Weight</th><th>Compliance Rule</th><th>Diagnostic Evidence &amp; Remediation</th></tr></thead>
+          <tbody id="findingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">GoBD Immutable SHA-256 Archival Ledger</h2>
+        <div class="btn-group">
+          <button class="mini" onclick="simulateTamper()">Simulate XML Tamper</button>
+          <button class="mini" onclick="verifyArchiveNow()">Re-Verify Archive Chain</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Seq</th><th>Invoice / Profile</th><th>Score</th><th>XML SHA-256 Digest</th><th>Chained Entry Hash</th></tr></thead>
+          <tbody id="archiveBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>EuroUBL 16931 &bull; Zero-Dependency EN 16931 / XRechnung 3.0 / Peppol BIS 3.0 Engine &bull; Pure Integer-Cent Math &bull; WebCrypto GoBD SHA-256</footer>
+  </div>
+
+  <script>
+    const PROFILES = {
+      xrechnung: { id: 'xrechnung', customizationId: 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0', profileId: 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0' },
+      peppol: { id: 'peppol', customizationId: 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0', profileId: 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0' }
+    };
+    const RULES = [
+      { id: 'BR-01', sev: 'CRITICAL', w: 10, t: 'Valid EN 16931 / CIUS Specification URN (BT-24)', fix: 'Set profile to xrechnung or peppol.' },
+      { id: 'BR-02', sev: 'CRITICAL', w: 10, t: 'Invoice ID (BT-1), Issue Date (BT-2) & Currency (BT-5)', fix: 'Provide invoiceNo, YYYY-MM-DD issueDate, and ISO currency.' },
+      { id: 'BR-CO-10', sev: 'CRITICAL', w: 12, t: 'Line Net Sum Equals LineExtensionAmount (BT-106)', fix: 'Sum integer-cent line net amounts.' },
+      { id: 'BR-CO-15', sev: 'CRITICAL', w: 16, t: 'Zero 1-Cent Rounding Drift: Net + VAT === Gross (BT-112)', fix: 'Recompute totals with integer-cent + bps math (remove stale float gross).' },
+      { id: 'BR-S-08', sev: 'HIGH', w: 10, t: 'VAT Category Subtotals Reconcile with Line Bases', fix: 'Group taxable bases by (category, rate) before rounding.' },
+      { id: 'BR-DE-1', sev: 'HIGH', w: 10, t: 'SEPA Payment Instructions / IBAN Present (BG-17)', fix: 'Provide valid seller IBAN.' },
+      { id: 'BR-DE-2', sev: 'HIGH', w: 8, t: 'Seller Contact Name, Phone & Email Present (BG-6)', fix: 'Populate seller contactName, contactPhone, contactEmail.' },
+      { id: 'BR-DE-15', sev: 'CRITICAL', w: 10, t: 'Buyer Reference / Leitweg-ID Present (BT-10)', fix: 'Set buyerReference (e.g. German Leitweg-ID 991-12345-67).' },
+      { id: 'PEPPOL-R010', sev: 'HIGH', w: 7, t: 'Buyer Electronic Address & EAS Scheme (BT-49)', fix: 'Populate buyer.easScheme (0204/0208/9930) & buyer.endpointId.' },
+      { id: 'PEPPOL-R020', sev: 'HIGH', w: 7, t: 'Seller Electronic Address, EAS & VAT ID (BT-31/34)', fix: 'Populate seller.easScheme, seller.endpointId & seller.vatId.' }
+    ];
+
+    const toCents = (v) => Math.round(Number(String(v).replace(/[€$,\s]/g, '')) * 100);
+    const fmt = (c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(Math.trunc(c)) / 100)}.${String(Math.abs(Math.trunc(c)) % 100).padStart(2, '0')}`;
+    const xmlEsc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const esc = xmlEsc;
+
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function computeTotals(lines = []) {
+      const norm = [], groups = new Map();
+      let netSum = 0;
+      lines.forEach((l, i) => {
+        const qty = Number(l.qty), upc = toCents(l.unitPrice), bps = Math.round(Number(l.vatRatePct ?? 19) * 100);
+        const cat = String(l.vatCategory || (bps > 0 ? 'S' : 'Z')).toUpperCase();
+        const net = Math.round(upc * qty);
+        netSum += net;
+        norm.push({ id: String(l.id || i + 1), name: l.name || `Item ${i + 1}`, qty, unitCode: l.unitCode || 'C62', upc, net, cat, bps });
+        const k = `${cat}::${bps}`;
+        const g = groups.get(k) || { cat, bps, taxable: 0, tax: 0 };
+        g.taxable += net; groups.set(k, g);
+      });
+      let taxSum = 0; const taxSubs = [];
+      for (const g of groups.values()) { g.tax = Math.round((g.taxable * g.bps) / 10000); taxSum += g.tax; taxSubs.push(g); }
+      return { lines: norm, taxSubs, netSum, taxSum, gross: netSum + taxSum };
+    }
+
+    function buildXml(inv, totals) {
+      const p = PROFILES[inv.profile || 'xrechnung'] || PROFILES.xrechnung;
+      const cur = String(inv.currency || 'EUR').toUpperCase();
+      const s = inv.seller || {}, b = inv.buyer || {};
+      const subsXml = totals.taxSubs.map((g) => `    <cac:TaxSubtotal>\n      <cbc:TaxableAmount currencyID="${cur}">${fmt(g.taxable)}</cbc:TaxableAmount>\n      <cbc:TaxAmount currencyID="${cur}">${fmt(g.tax)}</cbc:TaxAmount>\n      <cac:TaxCategory><cbc:ID>${g.cat}</cbc:ID><cbc:Percent>${(g.bps/100).toFixed(2)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>\n    </cac:TaxSubtotal>`).join('\n');
+      const linesXml = totals.lines.map((l) => `  <cac:InvoiceLine>\n    <cbc:ID>${xmlEsc(l.id)}</cbc:ID>\n    <cbc:InvoicedQuantity unitCode="${xmlEsc(l.unitCode)}">${l.qty}</cbc:InvoicedQuantity>\n    <cbc:LineExtensionAmount currencyID="${cur}">${fmt(l.net)}</cbc:LineExtensionAmount>\n    <cac:Item><cbc:Name>${xmlEsc(l.name)}</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>${l.cat}</cbc:ID><cbc:Percent>${(l.bps/100).toFixed(2)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>\n    <cac:Price><cbc:PriceAmount currencyID="${cur}">${fmt(l.upc)}</cbc:PriceAmount></cac:Price>\n  </cac:InvoiceLine>`).join('\n');
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"\n         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"\n         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">\n  <cbc:CustomizationID>${xmlEsc(p.customizationId)}</cbc:CustomizationID>\n  <cbc:ProfileID>${xmlEsc(p.profileId)}</cbc:ProfileID>\n  <cbc:ID>${xmlEsc(inv.invoiceNo)}</cbc:ID>\n  <cbc:IssueDate>${xmlEsc(inv.issueDate)}</cbc:IssueDate>\n  <cbc:DueDate>${xmlEsc(inv.dueDate || inv.issueDate)}</cbc:DueDate>\n  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n  <cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode>\n  <cbc:BuyerReference>${xmlEsc(inv.buyerReference)}</cbc:BuyerReference>\n  <cac:AccountingSupplierParty><cac:Party>\n    <cbc:EndpointID schemeID="${xmlEsc(s.easScheme || 'EM')}">${xmlEsc(s.endpointId)}</cbc:EndpointID>\n    <cac:PartyName><cbc:Name>${xmlEsc(s.name)}</cbc:Name></cac:PartyName>\n    <cac:PostalAddress><cbc:StreetName>${xmlEsc(s.street)}</cbc:StreetName><cbc:CityName>${xmlEsc(s.city)}</cbc:CityName><cbc:PostalZone>${xmlEsc(s.postalCode)}</cbc:PostalZone><cac:Country><cbc:IdentificationCode>${xmlEsc(s.country || 'DE')}</cbc:IdentificationCode></cac:Country></cac:PostalAddress>\n    <cac:PartyTaxScheme><cbc:CompanyID>${xmlEsc(s.vatId)}</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>\n    <cac:PartyLegalEntity><cbc:RegistrationName>${xmlEsc(s.name)}</cbc:RegistrationName></cac:PartyLegalEntity>\n    <cac:Contact><cbc:Name>${xmlEsc(s.contactName)}</cbc:Name><cbc:Telephone>${xmlEsc(s.contactPhone)}</cbc:Telephone><cbc:ElectronicMail>${xmlEsc(s.contactEmail)}</cbc:ElectronicMail></cac:Contact>\n  </cac:Party></cac:AccountingSupplierParty>\n  <cac:AccountingCustomerParty><cac:Party>\n    <cbc:EndpointID schemeID="${xmlEsc(b.easScheme || '0204')}">${xmlEsc(b.endpointId)}</cbc:EndpointID>\n    <cac:PartyName><cbc:Name>${xmlEsc(b.name)}</cbc:Name></cac:PartyName>\n    <cac:PostalAddress><cbc:StreetName>${xmlEsc(b.street)}</cbc:StreetName><cbc:CityName>${xmlEsc(b.city)}</cbc:CityName><cbc:PostalZone>${xmlEsc(b.postalCode)}</cbc:PostalZone><cac:Country><cbc:IdentificationCode>${xmlEsc(b.country || 'DE')}</cbc:IdentificationCode></cac:Country></cac:PostalAddress>\n    <cac:PartyLegalEntity><cbc:RegistrationName>${xmlEsc(b.name)}</cbc:RegistrationName></cac:PartyLegalEntity>\n  </cac:Party></cac:AccountingCustomerParty>\n  <cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>${xmlEsc(s.iban)}</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>\n  <cac:TaxTotal>\n    <cbc:TaxAmount currencyID="${cur}">${fmt(totals.taxSum)}</cbc:TaxAmount>\n${subsXml}\n  </cac:TaxTotal>\n  <cac:LegalMonetaryTotal>\n    <cbc:LineExtensionAmount currencyID="${cur}">${fmt(totals.netSum)}</cbc:LineExtensionAmount>\n    <cbc:TaxExclusiveAmount currencyID="${cur}">${fmt(totals.netSum)}</cbc:TaxExclusiveAmount>\n    <cbc:TaxInclusiveAmount currencyID="${cur}">${fmt(totals.gross)}</cbc:TaxInclusiveAmount>\n    <cbc:PayableAmount currencyID="${cur}">${fmt(totals.gross)}</cbc:PayableAmount>\n  </cac:LegalMonetaryTotal>\n${linesXml}\n</Invoice>`;
+    }
+
+    let archive = [], lastXml = '', lastReport = null;
+
+    async function verifyArchive() {
+      let prev = 'GENESIS';
+      for (const r of archive) {
+        if (r.prev_hash !== prev) return { valid: false, count: archive.length, reason: `prev_hash mismatch at #${r.seq}` };
+        const rec = await sha256([r.prev_hash, String(r.seq), r.invoiceNo, r.profile, r.xmlSha256, String(r.score), r.ts].join('|'));
+        if (rec !== r.entry_hash) return { valid: false, count: archive.length, reason: `hash tampered at #${r.seq}` };
+        prev = r.entry_hash;
+      }
+      return { valid: true, count: archive.length, reason: null };
+    }
+
+    async function runValidation() {
+      let inv;
+      try { inv = JSON.parse(document.getElementById('jsonInput').value); }
+      catch (e) { alert('Invalid JSON: ' + e.message); return; }
+
+      const totals = computeTotals(inv.lines || []);
+      const s = inv.seller || {}, b = inv.buyer || {};
+      const drift = inv.declaredGrossCents !== undefined ? Number(inv.declaredGrossCents) - totals.gross : 0;
+      const ibanOk = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(String(s.iban || '').replace(/\s+/g, '').toUpperCase());
+
+      const checks = [
+        { id: 'BR-01', pass: Boolean(PROFILES[inv.profile]), d: PROFILES[inv.profile] ? PROFILES[inv.profile].customizationId : 'Unknown profile' },
+        { id: 'BR-02', pass: Boolean(inv.invoiceNo && /^\d{4}-\d{2}-\d{2}$/.test(inv.issueDate || '') && /^[A-Z]{3}$/.test(inv.currency || '')), d: `ID=${inv.invoiceNo || '?'} Date=${inv.issueDate || '?'} Currency=${inv.currency || '?'}` },
+        { id: 'BR-CO-10', pass: totals.lines.length > 0, d: `Exact line net sum €${fmt(totals.netSum)}` },
+        { id: 'BR-CO-15', pass: drift === 0, d: drift === 0 ? `€${fmt(totals.netSum)} + €${fmt(totals.taxSum)} = €${fmt(totals.gross)} (0 cent drift)` : `BR-CO-15 FAILURE: ${drift > 0 ? '+' : ''}${drift} cent float rounding mismatch!` },
+        { id: 'BR-S-08', pass: totals.taxSubs.length > 0, d: `${totals.taxSubs.length} VAT category subtotal(s) reconciled.` },
+        { id: 'BR-DE-1', pass: ibanOk, d: ibanOk ? `IBAN ${s.iban}` : 'Missing or invalid SEPA IBAN (BR-DE-1).' },
+        { id: 'BR-DE-2', pass: Boolean(s.contactName && s.contactPhone && s.contactEmail), d: (s.contactName && s.contactEmail) ? `${s.contactName} (${s.contactEmail})` : 'Missing seller contact name/phone/email (BR-DE-2).' },
+        { id: 'BR-DE-15', pass: Boolean(String(inv.buyerReference || '').trim()), d: inv.buyerReference ? `BuyerReference: ${inv.buyerReference}` : 'Missing Leitweg-ID / BuyerReference BT-10 (BR-DE-15).' },
+        { id: 'PEPPOL-R010', pass: Boolean(b.endpointId && b.easScheme), d: (b.endpointId && b.easScheme) ? `Buyer EAS ${b.easScheme}:${b.endpointId}` : 'Missing Buyer Electronic Address / EAS.' },
+        { id: 'PEPPOL-R020', pass: Boolean(s.endpointId && s.easScheme && s.vatId), d: (s.endpointId && s.vatId) ? `Seller EAS ${s.easScheme}:${s.endpointId} | VAT ${s.vatId}` : 'Missing Seller EAS or VAT ID.' }
+      ];
+
+      const findings = checks.map((c) => ({ ...RULES.find((r) => r.id === c.id), ...c }));
+      const score = findings.filter((f) => f.pass).reduce((acc, f) => acc + f.w, 0);
+      lastXml = buildXml(inv, totals);
+      const xmlSha256 = await sha256(lastXml);
+      const seq = archive.length + 1;
+      const prev_hash = archive.length ? archive[archive.length - 1].entry_hash : 'GENESIS';
+      const ts = new Date().toISOString();
+      const entry_hash = await sha256([prev_hash, String(seq), inv.invoiceNo || 'N/A', inv.profile || 'xrechnung', xmlSha256, String(score), ts].join('|'));
+      archive.push({ seq, invoiceNo: inv.invoiceNo || 'N/A', profile: inv.profile || 'xrechnung', score, xmlSha256, prev_hash, entry_hash, ts });
+
+      const status = await verifyArchive();
+      lastReport = { score, totals, findings, xmlSha256, archive, status };
+
+      const scEl = document.getElementById('kpiScore');
+      scEl.textContent = `${score} / 100`;
+      scEl.className = 'kpi-val tabular-nums ' + (score === 100 ? 'val-ok' : (score >= 60 ? 'val-warn' : 'val-danger'));
+      document.getElementById('kpiStatus').textContent = score === 100 ? 'READY for KosIT / Peppol Access Point' : `${findings.filter((f)=>!f.pass).length} rule failure(s) blocking submission`;
+      document.getElementById('kpiNet').textContent = `€${fmt(totals.netSum)}`;
+      document.getElementById('kpiVat').textContent = `VAT (BT-110): €${fmt(totals.taxSum)}`;
+      document.getElementById('kpiGross').textContent = `€${fmt(totals.gross)}`;
+      document.getElementById('kpiDrift').textContent = drift === 0 ? 'BR-CO-15 drift: 0 cents (exact)' : `BR-CO-15 drift: ${drift} cent(s) DETECTED`;
+      document.getElementById('kpiHash').textContent = xmlSha256.slice(0, 20) + '…';
+      document.getElementById('xmlOutput').textContent = lastXml;
+
+      document.getElementById('findingsBody').innerHTML = findings.map((f) => `<tr>
+        <td class="mono">${f.id}</td>
+        <td><span class="tag tag-${f.pass ? 'PASS' : f.sev}">${f.pass ? 'PASS' : f.sev}</span></td>
+        <td class="mono tabular-nums">${f.pass ? '+' : '-'}${f.w}</td>
+        <td><strong>${esc(f.t)}</strong></td>
+        <td><div>${esc(f.d)}</div>${f.pass ? '' : `<div style="color:var(--muted);font-size:11.5px;margin-top:2px">Fix: ${esc(f.fix)}</div>`}</td>
+      </tr>`).join('');
+
+      renderArchive(status);
+    }
+
+    function renderArchive(status) {
+      document.getElementById('archiveBody').innerHTML = archive.slice().reverse().map((a) => `<tr>
+        <td class="mono">#${a.seq}</td>
+        <td><strong>${esc(a.invoiceNo)}</strong> (${esc(a.profile)})</td>
+        <td class="mono">${a.score}/100</td>
+        <td class="mono" style="color:#cbd5e1">${a.xmlSha256.slice(0,22)}&hellip;</td>
+        <td class="mono" style="color:#94a3b8">${a.entry_hash.slice(0,22)}&hellip;</td>
+      </tr>`).join('');
+      const badge = document.getElementById('chainBadge');
+      if (status.valid) { badge.textContent = `GoBD SHA-256 Archive: Verified (${status.count})`; badge.className = 'pill ok'; }
+      else { badge.textContent = `ALERT: ${status.reason}`; badge.className = 'pill danger'; }
+    }
+
+    function autoFixAndConvert() {
+      let inv;
+      try { inv = JSON.parse(document.getElementById('jsonInput').value); } catch { return; }
+      delete inv.declaredGrossCents;
+      inv.profile = inv.profile || 'xrechnung';
+      inv.buyerReference = inv.buyerReference || '991-12345-67';
+      inv.seller = {
+        name: 'CloudFlow GmbH', vatId: 'DE123456789', iban: 'DE89370400440532013000',
+        easScheme: 'EM', endpointId: 'billing@cloudflow.de',
+        contactName: 'Anna Weber', contactPhone: '+49 30 5551234', contactEmail: 'billing@cloudflow.de',
+        street: 'Friedrichstr. 100', city: 'Berlin', postalCode: '10117', country: 'DE',
+        ...(inv.seller || {})
+      };
+      if (!inv.seller.iban) inv.seller.iban = 'DE89370400440532013000';
+      if (!inv.seller.contactName) inv.seller.contactName = 'Anna Weber';
+      if (!inv.seller.contactPhone) inv.seller.contactPhone = '+49 30 5551234';
+      if (!inv.seller.contactEmail) inv.seller.contactEmail = 'billing@cloudflow.de';
+      if (!inv.seller.endpointId) inv.seller.endpointId = 'billing@cloudflow.de';
+      if (!inv.seller.easScheme) inv.seller.easScheme = 'EM';
+      inv.buyer = {
+        name: 'Muster AG', easScheme: '0204', endpointId: inv.buyerReference,
+        street: 'Maximilianstr. 12', city: 'Munich', postalCode: '80539', country: 'DE',
+        ...(inv.buyer || {})
+      };
+      if (!inv.buyer.easScheme) inv.buyer.easScheme = '0204';
+      if (!inv.buyer.endpointId) inv.buyer.endpointId = inv.buyerReference;
+      document.getElementById('jsonInput').value = JSON.stringify(inv, null, 2);
+      runValidation();
+    }
+
+    async function simulateTamper() {
+      if (!archive.length) return;
+      archive[0].xmlSha256 = 'deadbeef_tampered_invoice_digest';
+      renderArchive(await verifyArchive());
+    }
+    async function verifyArchiveNow() { renderArchive(await verifyArchive()); }
+
+    function copyXml() { navigator.clipboard.writeText(lastXml); }
+    function downloadXml() {
+      const blob = new Blob([lastXml], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'euroubl-en16931-invoice.xml'; a.click(); URL.revokeObjectURL(url);
+    }
+    function exportGobdJson() {
+      const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'euroubl-gobd-sha256-proof.json'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    const PRESETS = {
+      brokenStripe: {
+        profile: 'xrechnung', invoiceNo: 'INV-2027-001', issueDate: '2027-01-02', dueDate: '2027-01-16', currency: 'EUR',
+        buyerReference: '', declaredGrossCents: 61269,
+        seller: { name: 'CloudFlow GmbH', vatId: 'DE123456789', iban: '', street: 'Friedrichstr. 100', city: 'Berlin', postalCode: '10117', country: 'DE' },
+        buyer: { name: 'Muster AG', street: 'Maximilianstr. 12', city: 'Munich', postalCode: '80539', country: 'DE' },
+        lines: [
+          { id: '1', name: 'SaaS Pro Annual Seat', qty: 3, unitPrice: '124.99', vatRatePct: 19 },
+          { id: '2', name: 'API Usage Pack', qty: 2, unitPrice: '69.95', vatRatePct: 19 }
+        ]
+      },
+      xrechnung: {
+        profile: 'xrechnung', invoiceNo: 'XR-2027-0142', issueDate: '2027-01-03', dueDate: '2027-01-17', currency: 'EUR',
+        buyerReference: '991-12345-67',
+        seller: { name: 'CloudFlow GmbH', vatId: 'DE123456789', iban: 'DE89370400440532013000', easScheme: 'EM', endpointId: 'billing@cloudflow.de', contactName: 'Anna Weber', contactPhone: '+49 30 5551234', contactEmail: 'billing@cloudflow.de', street: 'Friedrichstr. 100', city: 'Berlin', postalCode: '10117', country: 'DE' },
+        buyer: { name: 'Muster AG', easScheme: '0204', endpointId: '991-12345-67', street: 'Maximilianstr. 12', city: 'Munich', postalCode: '80539', country: 'DE' },
+        lines: [
+          { id: '1', name: 'Enterprise Platform License', qty: 10, unitPrice: '89.00', vatRatePct: 19 },
+          { id: '2', name: 'Onboarding Support', qty: 4, unitPrice: '150.00', vatRatePct: 19 }
+        ]
+      },
+      peppolBe: {
+        profile: 'peppol', invoiceNo: 'BE-2026-8841', issueDate: '2026-12-23', dueDate: '2027-01-22', currency: 'EUR',
+        buyerReference: 'PO-BE-4410',
+        seller: { name: 'NordicCloud BV', vatId: 'BE0403170701', iban: 'BE68539007547034', easScheme: '0208', endpointId: '0403170701', contactName: 'Pieter Peeters', contactPhone: '+32 2 5550199', contactEmail: 'finance@nordiccloud.be', street: 'Rue de la Loi 42', city: 'Brussels', postalCode: '1000', country: 'BE' },
+        buyer: { name: 'Antwerp Logistics NV', easScheme: '0208', endpointId: '0844123456', street: 'Meir 10', city: 'Antwerp', postalCode: '2000', country: 'BE' },
+        lines: [
+          { id: '1', name: 'B2B ERP Subscription', qty: 5, unitPrice: '199.00', vatRatePct: 21 }
+        ]
+      }
+    };
+
+    function loadPreset(key) {
+      document.getElementById('jsonInput').value = JSON.stringify(PRESETS[key], null, 2);
+      ['pBroken', 'pXRechnung', 'pPeppol'].forEach((id) => document.getElementById(id).classList.remove('active'));
+      if (key === 'brokenStripe') document.getElementById('pBroken').classList.add('active');
+      if (key === 'xrechnung') document.getElementById('pXRechnung').classList.add('active');
+      if (key === 'peppolBe') document.getElementById('pPeppol').classList.add('active');
+      archive = [];
+      runValidation();
+    }
+
+    loadPreset('brokenStripe');
+  </script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+{
+  "version": "1.0.0",
+  "rules": [
+    {
+      "id": "BR-01",
+      "severity": "CRITICAL",
+      "category": "EN16931_CORE",
+      "weight": 10,
+      "title": "Valid EN 16931 / CIUS Specification Identifier (BT-24)",
+      "remediation": "Set CustomizationID to XRechnung 3.0 or Peppol BIS Billing 3.0 URN."
+    },
+    {
+      "id": "BR-02",
+      "severity": "CRITICAL",
+      "category": "EN16931_CORE",
+      "weight": 10,
+      "title": "Invoice Number (BT-1), Issue Date (BT-2) & ISO Currency (BT-5)",
+      "remediation": "Provide non-empty invoice ID, YYYY-MM-DD issue date, and ISO-4217 currency code (e.g., EUR)."
+    },
+    {
+      "id": "BR-CO-10",
+      "severity": "CRITICAL",
+      "category": "ARITHMETIC",
+      "weight": 12,
+      "title": "Sum of Invoice Line Net Amounts Equals LineExtensionAmount (BT-106)",
+      "remediation": "Compute line totals in exact integer minor units (cents) before summing."
+    },
+    {
+      "id": "BR-CO-15",
+      "severity": "CRITICAL",
+      "category": "ARITHMETIC",
+      "weight": 16,
+      "title": "Zero 1-Cent Rounding Drift: Net + VAT === Gross Payable (BT-112)",
+      "remediation": "Replace IEEE-754 floats with pure integer-cent + basis-points VAT math to eliminate 1-cent rejections."
+    },
+    {
+      "id": "BR-S-08",
+      "severity": "HIGH",
+      "category": "VAT_BREAKDOWN",
+      "weight": 10,
+      "title": "VAT Category Breakdown Matches Line-Level Taxable Bases",
+      "remediation": "Group invoice lines by (VAT category, rate_bps) and compute TaxSubtotal using deterministic half-up rounding."
+    },
+    {
+      "id": "BR-DE-1",
+      "severity": "HIGH",
+      "category": "XRECHNUNG_DE",
+      "weight": 10,
+      "title": "Payment Instructions / IBAN Account Required (BG-17)",
+      "remediation": "Include PaymentMeansCode (58 SEPA / 30 Credit Transfer) and valid seller IBAN."
+    },
+    {
+      "id": "BR-DE-2",
+      "severity": "HIGH",
+      "category": "XRECHNUNG_DE",
+      "weight": 8,
+      "title": "Seller Contact Name, Telephone & Email Required (BG-6)",
+      "remediation": "Populate seller contact name, phone, and email (mandatory for German XRechnung 3.0)."
+    },
+    {
+      "id": "BR-DE-15",
+      "severity": "CRITICAL",
+      "category": "XRECHNUNG_DE",
+      "weight": 10,
+      "title": "Buyer Reference / German Leitweg-ID Required (BT-10)",
+      "remediation": "Set BuyerReference (BT-10) to buyer's Leitweg-ID or internal cost center reference."
+    },
+    {
+      "id": "PEPPOL-R010",
+      "severity": "HIGH",
+      "category": "PEPPOL_BIS3",
+      "weight": 7,
+      "title": "Buyer Electronic Address (BT-49) with Valid EAS Scheme",
+      "remediation": "Set Buyer EndpointID with valid ISO EAS schemeID (e.g., 0204 Leitweg-ID, 0208 BE KBO, 9930 DE VAT, EM email)."
+    },
+    {
+      "id": "PEPPOL-R020",
+      "severity": "HIGH",
+      "category": "PEPPOL_BIS3",
+      "weight": 7,
+      "title": "Seller Electronic Address (BT-34) with Valid EAS Scheme",
+      "remediation": "Set Seller EndpointID with valid EAS schemeID and Seller VAT ID (BT-31)."
+    }
+  ]
+}
